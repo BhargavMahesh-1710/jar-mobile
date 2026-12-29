@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">Jarvis V2</string>
+    <string name="tagline">Personal AI Operating Layer</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="tab_reactor">Reactor</string>
+    <string name="tab_cockpit">Cockpit</string>
+    <string name="tab_chat">Chat</string>
+    <string name="tab_ops">Ops</string>
+    <string name="tab_system">System</string>
+    <string name="gatekeeper_title">Tier 3 Security Gatekeeper</string>
+    <string name="gatekeeper_confirm">Confirm &amp; Execute</string>
+    <string name="gatekeeper_deny">Deny Action</string>
+    <string name="mic_permission_needed">Microphone permission enables live voice commands and real acoustic orb pulses.</string>
+    <string name="mic_denied_fallback">Mic unavailable. Type a directive below to run the 11-step pipeline.</string>
+    <string name="compose_hint">Type a directive or ask Jarvis…</string>
+    <string name="empty_history">No directives executed yet. Tap a quick chip on Reactor or send a command in Chat.</string>
+    <string name="empty_memories">Operator memory is empty. Tell Jarvis a preference or add a fact manually.</string>
+    <string name="empty_tasks">No automation tasks yet. Create a one-tap directive routine.</string>
+    <string name="empty_notes">No project notes saved yet. Add a note or attach a file reference.</string>
+    <string name="cd_reactor_orb">Interactive Neural Reactor orb</string>
+    <string name="cd_mic_toggle">Toggle microphone listening</string>
+    <string name="cd_send_message">Send directive</string>
+    <string name="cd_attach_photo">Attach image for vision analysis</string>
+    <string name="cd_attach_file">Attach document reference</string>
+</resources>

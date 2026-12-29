@@ -1,0 +1,131 @@
+{
+  "entities": {
+    "OperatorProfile": {
+      "title": "OperatorProfile",
+      "description": "Jarvis V2 operator configuration and voice/performance preferences scoped to a signed-in Google account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner Firebase UID" },
+        "operatorName": { "type": "string", "description": "Display name spoken and shown in the HUD (1-50 chars)" },
+        "autoSpeak": { "type": "boolean", "description": "Automatically vocalize responses via TextToSpeech" },
+        "speechRate": { "type": "number", "description": "TTS playback speed multiplier (0.5 to 2.0)" },
+        "batterySaverParticles": { "type": "boolean", "description": "Reduce Neural Reactor particle count on mobile" },
+        "strictMediumConfirm": { "type": "boolean", "description": "Require Gatekeeper modal confirmation on MEDIUM risk actions" },
+        "wakeWordEnabled": { "type": "boolean", "description": "Keep always-on microphone wake service enabled" },
+        "wakePhrase": { "type": "string", "description": "Comma-separated wake phrases such as hey mahi, hey buddy (1-80 chars)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "operatorName", "autoSpeak", "speechRate", "batterySaverParticles", "strictMediumConfirm", "createdAt", "updatedAt"]
+    },
+    "MemoryFact": {
+      "title": "MemoryFact",
+      "description": "Persistent operator preference or fact remembered during Orchestrator Step 11 or added manually.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "factKey": { "type": "string", "description": "Concise identifier key (1-80 chars)" },
+        "factValue": { "type": "string", "description": "Remembered preference or fact content (1-500 chars)" },
+        "category": { "type": "string", "enum": ["preference", "fact", "workflow"] },
+        "source": { "type": "string", "enum": ["auto_extracted", "manual"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "factKey", "factValue", "category", "source", "createdAt", "updatedAt"]
+    },
+    "AutomationTask": {
+      "title": "AutomationTask",
+      "description": "Saved directive macro or scheduled automation task executable through the 11-step orchestrator.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string", "description": "Task display title (1-100 chars)" },
+        "directive": { "type": "string", "description": "Natural-language directive dispatched on run (1-300 chars)" },
+        "scheduleLabel": { "type": "string", "description": "Human-readable schedule label (0-60 chars)" },
+        "riskLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "enabled": { "type": "boolean" },
+        "runCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "directive", "scheduleLabel", "riskLevel", "enabled", "runCount", "createdAt", "updatedAt"]
+    },
+    "ProjectNote": {
+      "title": "ProjectNote",
+      "description": "Operator scratchpad note with optional zero-permission SAF file reference metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string", "description": "Note or project title (1-120 chars)" },
+        "content": { "type": "string", "description": "Body content (0-5000 chars)" },
+        "attachmentLabel": { "type": "string", "description": "Optional picked document display name" },
+        "attachmentUri": { "type": "string", "description": "Optional SAF content URI string" },
+        "attachmentMime": { "type": "string", "description": "Optional MIME type string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "content", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "AI Chat message with optional inline execution card and 11-step trace summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "text": { "type": "string", "description": "Message body (0-8000 chars)" },
+        "toolId": { "type": "string" },
+        "cardTitle": { "type": "string" },
+        "cardSubtitle": { "type": "string" },
+        "cardActionUrl": { "type": "string" },
+        "riskLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "traceSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "role", "text", "createdAt"]
+    },
+    "HistoryEntry": {
+      "title": "HistoryEntry",
+      "description": "Audit log record for every directive executed through the 11-step orchestrator and 3-tier gatekeeper.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "directive": { "type": "string" },
+        "toolId": { "type": "string" },
+        "riskLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "decision": { "type": "string", "enum": ["AUTO", "APPROVED", "DENIED"] },
+        "status": { "type": "string", "enum": ["VERIFIED", "RECOVERED", "FAILED"] },
+        "latencyMs": { "type": "integer" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "directive", "toolId", "riskLevel", "decision", "status", "latencyMs", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/OperatorProfile" },
+      "description": "Per-user operator profile and preferences"
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryFact" },
+      "description": "Per-user remembered facts and preferences"
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/AutomationTask" },
+      "description": "Per-user tasks and automation routines"
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/ProjectNote" },
+      "description": "Per-user project notes and SAF file references"
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Per-user AI chat conversation log"
+    },
+    "/users/{userId}/history/{entryId}": {
+      "schema": { "$ref": "#/entities/HistoryEntry" },
+      "description": "Per-user immutable orchestrator execution history"
+    }
+  }
+}

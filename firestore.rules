@@ -1,0 +1,230 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidRisk(level) {
+      return level in ['LOW', 'MEDIUM', 'HIGH'];
+    }
+
+    function isValidOperatorProfile(data, userId) {
+      return data.userId == userId &&
+        data.operatorName is string && data.operatorName.size() >= 1 && data.operatorName.size() <= 50 &&
+        data.autoSpeak is bool &&
+        data.speechRate is number && data.speechRate >= 0.5 && data.speechRate <= 2.0 &&
+        data.batterySaverParticles is bool &&
+        data.strictMediumConfirm is bool &&
+        (!('wakeWordEnabled' in data) || data.wakeWordEnabled is bool) &&
+        (!('wakePhrase' in data) || (data.wakePhrase is string && data.wakePhrase.size() >= 1 && data.wakePhrase.size() <= 80)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMemoryFact(data, userId) {
+      return data.userId == userId &&
+        data.factKey is string && data.factKey.size() >= 1 && data.factKey.size() <= 80 &&
+        data.factValue is string && data.factValue.size() >= 1 && data.factValue.size() <= 500 &&
+        data.category in ['preference', 'fact', 'workflow'] &&
+        data.source in ['auto_extracted', 'manual'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAutomationTask(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.directive is string && data.directive.size() >= 1 && data.directive.size() <= 300 &&
+        data.scheduleLabel is string && data.scheduleLabel.size() <= 60 &&
+        isValidRisk(data.riskLevel) &&
+        data.enabled is bool &&
+        data.runCount is int && data.runCount >= 0 && data.runCount <= 1000000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProjectNote(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.content is string && data.content.size() <= 5000 &&
+        (!('attachmentLabel' in data) || (data.attachmentLabel is string && data.attachmentLabel.size() <= 200)) &&
+        (!('attachmentUri' in data) || (data.attachmentUri is string && data.attachmentUri.size() <= 600)) &&
+        (!('attachmentMime' in data) || (data.attachmentMime is string && data.attachmentMime.size() <= 100)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId == userId &&
+        data.role in ['user', 'assistant'] &&
+        data.text is string && data.text.size() <= 8000 &&
+        (!('toolId' in data) || (data.toolId is string && data.toolId.size() <= 80)) &&
+        (!('cardTitle' in data) || (data.cardTitle is string && data.cardTitle.size() <= 160)) &&
+        (!('cardSubtitle' in data) || (data.cardSubtitle is string && data.cardSubtitle.size() <= 400)) &&
+        (!('cardActionUrl' in data) || (data.cardActionUrl is string && data.cardActionUrl.size() <= 600)) &&
+        (!('riskLevel' in data) || isValidRisk(data.riskLevel)) &&
+        (!('traceSummary' in data) || (data.traceSummary is string && data.traceSummary.size() <= 2000)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidHistoryEntry(data, userId) {
+      return data.userId == userId &&
+        data.directive is string && data.directive.size() >= 1 && data.directive.size() <= 500 &&
+        data.toolId is string && data.toolId.size() >= 1 && data.toolId.size() <= 80 &&
+        isValidRisk(data.riskLevel) &&
+        data.decision in ['AUTO', 'APPROVED', 'DENIED'] &&
+        data.status in ['VERIFIED', 'RECOVERED', 'FAILED'] &&
+        data.latencyMs is int && data.latencyMs >= 0 && data.latencyMs <= 120000 &&
+        data.summary is string && data.summary.size() <= 500 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // Operator Profile
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'operatorName', 'autoSpeak', 'speechRate', 'batterySaverParticles', 'strictMediumConfirm', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'operatorName', 'autoSpeak', 'speechRate', 'batterySaverParticles', 'strictMediumConfirm', 'wakeWordEnabled', 'wakePhrase', 'createdAt', 'updatedAt']) &&
+        isValidOperatorProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidOperatorProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['operatorName', 'autoSpeak', 'speechRate', 'batterySaverParticles', 'strictMediumConfirm', 'wakeWordEnabled', 'wakePhrase', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Operator Memory Facts
+      match /memories/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(memoryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(memoryId) &&
+          incoming().keys().hasAll(['userId', 'factKey', 'factValue', 'category', 'source', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'factKey', 'factValue', 'category', 'source', 'createdAt', 'updatedAt']) &&
+          isValidMemoryFact(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(memoryId) &&
+          isValidMemoryFact(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['factKey', 'factValue', 'category', 'source', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(memoryId);
+      }
+
+      // Tasks & Automation Routines
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(taskId) &&
+          incoming().keys().hasAll(['userId', 'title', 'directive', 'scheduleLabel', 'riskLevel', 'enabled', 'runCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'directive', 'scheduleLabel', 'riskLevel', 'enabled', 'runCount', 'createdAt', 'updatedAt']) &&
+          isValidAutomationTask(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(taskId) &&
+          isValidAutomationTask(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'directive', 'scheduleLabel', 'riskLevel', 'enabled', 'runCount', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      // Project Notes & SAF file references
+      match /notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(noteId) &&
+          incoming().keys().hasAll(['userId', 'title', 'content', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'content', 'attachmentLabel', 'attachmentUri', 'attachmentMime', 'createdAt', 'updatedAt']) &&
+          isValidProjectNote(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(noteId) &&
+          isValidProjectNote(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'attachmentLabel', 'attachmentUri', 'attachmentMime', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(noteId);
+      }
+
+      // AI Chat Messages (append-only + delete for clear)
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(messageId) &&
+          incoming().keys().hasAll(['userId', 'role', 'text', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'role', 'text', 'toolId', 'cardTitle', 'cardSubtitle', 'cardActionUrl', 'riskLevel', 'traceSummary', 'createdAt']) &&
+          isValidChatMessage(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().role == existing().role &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['text', 'toolId', 'cardTitle', 'cardSubtitle', 'cardActionUrl', 'riskLevel', 'traceSummary']);
+
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      // Command & Orchestrator History (immutable log entries, deletable by owner)
+      match /history/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(entryId) &&
+          incoming().keys().hasAll(['userId', 'directive', 'toolId', 'riskLevel', 'decision', 'status', 'latencyMs', 'summary', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'directive', 'toolId', 'riskLevel', 'decision', 'status', 'latencyMs', 'summary', 'createdAt']) &&
+          isValidHistoryEntry(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+    }
+  }
+}
